@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion Chantier DZ - Suppléments</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;padding:15px;
+font-family:Arial,sans-serif;
+background:#0F172A;color:#F8FAFC;
+}
+h1{text-align:center}
+.card{
+background:#1E293B;
+border-radius:20px;
+padding:16px;
+margin:12px 0;
+box-shadow:0 10px 25px rgba(0,0,0,.25);
+}
+input,select,button{
+width:100%;padding:12px;margin:5px 0;
+border-radius:12px;border:none;
+}
+.add{background:#3B82F6;color:#fff;font-weight:bold}
+.day{
+display:grid;
+grid-template-columns:60px 1fr 1fr;
+gap:8px;align-items:center;
+margin:6px 0;
+}
+.work{background:#10B981;color:white}
+.absent{background:#EF4444;color:white}
+.pay{background:#F59E0B;color:white}
+.report{background:#3B82F6;color:white}
+.delete{background:#EF4444;color:white}
+.net{
+background:linear-gradient(135deg,#10B981,#059669);
+padding:18px;
+border-radius:16px;
+text-align:center;
+font-size:30px;
+font-weight:900;
+margin:10px 0;
+}
+.badge{
+display:inline-block;
+background:#3B82F6;
+padding:6px 12px;
+border-radius:20px;
+font-weight:bold;
+}
+.supp{
+background:#F59E0B;
+color:#000;
+font-weight:bold;
+border-radius:12px;
+}
+</style>
+</head>
+<body>
+<h1>👷 Gestion Chantier DZ</h1>
+
+<div class="card">
+<input id="nom" placeholder="Nom de l'ouvrier">
+<select id="salaire">
+<option value="1000">1000 DA</option>
+<option value="1500">1500 DA</option>
+<option value="2000">2000 DA</option>
+<option value="3000">3000 DA</option>
+<option value="3500">3500 DA</option>
+<option value="4000">4000 DA</option>
+</select>
+<button class="add" onclick="ajouter()">Ajouter</button>
+</div>
+
+<div id="liste"></div>
+
+<script>
+const jours=["Sam","Dim","Lun","Mar","Mer","Jeu"];
+let ouvriers=JSON.parse(localStorage.getItem("ouvriers_supp")||"[]");
+
+function save(){
+localStorage.setItem("ouvriers_supp",JSON.stringify(ouvriers));
+}
+
+function ajouter(){
+let nom=document.getElementById("nom").value.trim();
+let salaire=+document.getElementById("salaire").value;
+if(!nom)return;
+
+ouvriers.push({
+id:Date.now(),
+nom,salaire,
+report:0,
+supplement:0,
+jours:jours.map(()=>({present:false,avance:0}))
+});
+
+save();afficher();
+document.getElementById("nom").value="";
+}
+
+function calcul(o){
+let j=o.jours.filter(x=>x.present).length;
+let a=o.jours.reduce((s,x)=>s+ +x.avance,0);
+return j*o.salaire - a + o.report + (o.supplement||0);
+}
+
+function toggle(id,i){
+let o=ouvriers.find(x=>x.id===id);
+o.jours[i].present=!o.jours[i].present;
+save();afficher();
+}
+
+function avance(id,i,v){
+let o=ouvriers.find(x=>x.id===id);
+o.jours[i].avance=+v;
+save();afficher();
+}
+
+function suppChange(id,v){
+let o=ouvriers.find(x=>x.id===id);
+o.supplement=+v;
+save();afficher();
+}
+
+function payer(id){
+let o=ouvriers.find(x=>x.id===id);
+o.report=0;
+o.supplement=0;
+o.jours=jours.map(()=>({present:false,avance:0}));
+save();afficher();
+}
+
+function reporter(id){
+let o=ouvriers.find(x=>x.id===id);
+o.report=calcul(o);
+o.jours=jours.map(()=>({present:false,avance:0}));
+save();afficher();
+}
+
+function supprimer(id){
+ouvriers=ouvriers.filter(x=>x.id!==id);
+save();afficher();
+}
+
+function afficher(){
+let z=document.getElementById("liste");
+z.innerHTML="";
+
+ouvriers.forEach(o=>{
+let h=`<div class="card">
+<h2>${o.nom}</h2>
+<div class="badge">${o.salaire} DA / jour</div>`;
+
+o.jours.forEach((j,i)=>{
+h+=`<div class="day">
+<span>${jours[i]}</span>
+<button class="${j.present?'work':'absent'}"
+onclick="toggle(${o.id},${i})">${j.present?'✔':'✖'}</button>
+<select onchange="avance(${o.id},${i},this.value)">
+<option value="0" ${j.avance==0?'selected':''}>0</option>
+<option value="1000" ${j.avance==1000?'selected':''}>1000</option>
+<option value="1500" ${j.avance==1500?'selected':''}>1500</option>
+<option value="2000" ${j.avance==2000?'selected':''}>2000</option>
+</select>
+</div>`;
+});
+
+h+=`
+<div class="card">
+<label>➕ Supplément</label>
+<select class="supp" onchange="suppChange(${o.id},this.value)">
+<option value="0" ${(o.supplement==0)?'selected':''}>0 DA</option>
+<option value="500">500 DA</option>
+<option value="1000">1000 DA</option>
+<option value="1500">1500 DA</option>
+<option value="2000">2000 DA</option>
+<option value="2500">2500 DA</option>
+<option value="3000">3000 DA</option>
+<option value="3500">3500 DA</option>
+<option value="4000">4000 DA</option>
+<option value="4500">4500 DA</option>
+<option value="5000">5000 DA</option>
+</select>
+</div>
+
+<div class="net">Net à payer : ${calcul(o).toLocaleString()} DA</div>
+
+<button class="pay" onclick="payer(${o.id})">Payer</button>
+<button class="report" onclick="reporter(${o.id})">Reporter</button>
+<button class="delete" onclick="supprimer(${o.id})">Supprimer</button>
+</div>`;
+
+z.innerHTML+=h;
+});
+}
+afficher();
+</script>
+</body>
+</html>
